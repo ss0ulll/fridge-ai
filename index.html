@@ -860,5 +860,370 @@ renderRecipes();
 
 console.log("FridgeAI V2:",products.length,"products");
 </script>
+
+<style>
+.category-scroll{
+display:grid;
+grid-template-columns:repeat(4,minmax(0,1fr));
+gap:9px;
+overflow:visible;
+padding:12px 0;
+}
+
+.category-tile{
+position:relative;
+display:flex;
+flex-direction:column;
+align-items:center;
+justify-content:center;
+gap:7px;
+min-height:88px;
+padding:12px 4px;
+background:var(--card);
+color:var(--text);
+border:1px solid var(--border);
+border-radius:17px;
+transition:background .2s,transform .2s;
+}
+
+.category-tile:active{
+transform:scale(.96);
+}
+
+.category-tile.active{
+background:var(--soft);
+border-color:var(--green);
+}
+
+.category-icon{
+font-size:29px;
+line-height:1.2;
+}
+
+.category-name{
+font-size:12px;
+font-weight:600;
+text-align:center;
+}
+
+.category-count{
+position:absolute;
+top:6px;
+right:6px;
+background:var(--green);
+color:white;
+border-radius:20px;
+min-width:19px;
+height:19px;
+padding:2px 5px;
+font-size:11px;
+font-weight:700;
+}
+
+#ingredients{
+display:block;
+margin:0 0 14px;
+}
+
+.product-popup{
+background:var(--card);
+border:1px solid var(--border);
+border-radius:20px;
+padding:16px;
+animation:showProducts .2s ease;
+}
+
+.product-popup-head{
+display:flex;
+align-items:center;
+justify-content:space-between;
+gap:10px;
+margin-bottom:12px;
+}
+
+.product-popup-head strong{
+font-size:17px;
+}
+
+.product-popup-head button{
+background:var(--soft);
+color:var(--text);
+border:0;
+border-radius:50%;
+width:32px;
+height:32px;
+font-size:16px;
+}
+
+.selected-heading{
+display:flex;
+justify-content:space-between;
+align-items:center;
+font-weight:700;
+font-size:14px;
+margin-bottom:8px;
+}
+
+.selected-chip{
+background:var(--card);
+color:var(--text);
+border:1px solid var(--border);
+border-radius:25px;
+padding:7px 11px;
+font-size:12px;
+}
+
+.selected-chips{
+display:flex;
+flex-wrap:wrap;
+gap:7px;
+}
+
+.clear-inline{
+background:none;
+border:0;
+color:var(--green);
+font-size:12px;
+font-weight:600;
+}
+
+.clear-products{
+display:none;
+}
+
+@keyframes showProducts{
+from{opacity:0;transform:translateY(-5px)}
+to{opacity:1;transform:translateY(0)}
+}
+
+@media(min-width:800px){
+.category-scroll{
+grid-template-columns:repeat(6,minmax(0,1fr));
+}
+.category-tile{
+min-height:105px;
+}
+.category-icon{
+font-size:34px;
+}
+.category-name{
+font-size:14px;
+}
+}
+
+@media(max-width:380px){
+.category-scroll{
+grid-template-columns:repeat(3,minmax(0,1fr));
+}
+}
+</style>
+
+<script>
+// COMPACT_CATEGORIES
+
+const categoryDesign = {
+"М'ясо та птиця":["🥩","М'ясо"],
+"Риба та морепродукти":["🐟","Риба"],
+"Овочі та зелень":["🥦","Овочі"],
+"Фрукти та ягоди":["🍎","Фрукти"],
+"Молочні продукти та яйця":["🥛","Молочні"],
+"Крупи та бобові":["🌾","Крупи"],
+"Гриби":["🍄","Гриби"],
+"Хліб та випічка":["🍞","Випічка"],
+"Горіхи та сухофрукти":["🥜","Горіхи"],
+"Соуси та спеції":["🧂","Спеції"],
+"Інше":["🥫","Інше"]
+};
+
+activeGroup = null;
+
+renderGroups = function(){
+groupBar.innerHTML = "";
+
+Object.keys(productGroups).forEach(group=>{
+const [emoji,label] = categoryDesign[group] ||
+["🍽️",group];
+
+const count = productGroups[group].filter(
+p=>selected.includes(p)
+).length;
+
+const tile = document.createElement("button");
+
+tile.className = "category-tile"+
+(activeGroup===group?" active":"");
+
+tile.setAttribute(
+"aria-expanded",
+String(activeGroup===group)
+);
+
+tile.innerHTML = `
+<span class="category-icon">${emoji}</span>
+<span class="category-name">${label}</span>
+${count?`<span class="category-count">${count}</span>`:""}
+`;
+
+tile.onclick = ()=>{
+$("search").value = "";
+activeGroup = activeGroup===group?null:group;
+renderGroups();
+renderProducts();
+};
+
+groupBar.appendChild(tile);
+});
+};
+
+renderProducts = function(){
+const query = $("search").value
+.toLowerCase().trim();
+
+const container = $("ingredients");
+container.innerHTML = "";
+
+if(activeGroup || query){
+
+const popup = document.createElement("div");
+popup.className = "product-popup";
+
+const head = document.createElement("div");
+head.className = "product-popup-head";
+
+const title = document.createElement("strong");
+title.textContent = query
+? "Результати пошуку"
+: categoryDesign[activeGroup][0]+" "+activeGroup;
+
+const close = document.createElement("button");
+close.textContent = "✕";
+close.setAttribute("aria-label","Закрити");
+
+close.onclick = ()=>{
+activeGroup = null;
+$("search").value = "";
+renderGroups();
+renderProducts();
+};
+
+head.append(title,close);
+popup.appendChild(head);
+
+const list = query
+? products.filter(p=>
+p.toLowerCase().includes(query))
+: productGroups[activeGroup];
+
+const chips = document.createElement("div");
+chips.className = "chips";
+
+list.forEach(product=>{
+const button = document.createElement("button");
+
+button.className = "chip"+
+(selected.includes(product)?" active":"");
+
+button.textContent =
+(selected.includes(product)?"✓ ":"+ ")+product;
+
+button.onclick = ()=>{
+selected = selected.includes(product)
+? selected.filter(p=>p!==product)
+: [...selected,product];
+
+save();
+renderGroups();
+renderProducts();
+renderRecipes();
+};
+
+chips.appendChild(button);
+});
+
+if(!list.length){
+const empty = document.createElement("p");
+empty.className = "small";
+empty.textContent = "Продукт не знайдено.";
+popup.appendChild(empty);
+}
+
+popup.appendChild(chips);
+container.appendChild(popup);
+}
+
+const selectedBox = $("selected");
+selectedBox.innerHTML = "";
+
+const heading = document.createElement("div");
+heading.className = "selected-heading";
+
+const countText = document.createElement("span");
+countText.textContent =
+"Обрано продуктів: "+selected.length;
+
+heading.appendChild(countText);
+
+if(selected.length){
+const clear = document.createElement("button");
+clear.className = "clear-inline";
+clear.textContent = "Очистити";
+
+clear.onclick = ()=>{
+if(!confirm("Видалити всі обрані продукти?"))return;
+
+selected = [];
+save();
+renderGroups();
+renderProducts();
+renderRecipes();
+};
+
+heading.appendChild(clear);
+}
+
+selectedBox.appendChild(heading);
+
+const selectedChips = document.createElement("div");
+selectedChips.className = "selected-chips";
+
+selected.forEach(product=>{
+const button = document.createElement("button");
+button.className = "selected-chip";
+button.textContent = product+" ×";
+
+button.onclick = ()=>{
+selected = selected.filter(p=>p!==product);
+save();
+renderGroups();
+renderProducts();
+renderRecipes();
+};
+
+selectedChips.appendChild(button);
+});
+
+if(!selected.length){
+const hint = document.createElement("span");
+hint.className = "small";
+hint.textContent =
+"Натисни на категорію та обери продукти.";
+selectedChips.appendChild(hint);
+}
+
+selectedBox.appendChild(selectedChips);
+};
+
+$("search").oninput = ()=>{
+activeGroup = null;
+renderGroups();
+renderProducts();
+};
+
+renderGroups();
+renderProducts();
+renderRecipes();
+
+console.log("COMPACT CATEGORIES READY");
+</script>
 </body>
 </html>
