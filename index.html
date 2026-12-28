@@ -2273,5 +2273,52 @@ renderRecipes();
 
 console.log("FRIDGE COOKING V4 READY");
 </script>
+
+<style>
+.photo .food-photo-v4{
+width:100%;
+height:175px;
+object-fit:cover;
+}
+.modal .food-photo-v4{
+width:100%;
+height:260px;
+object-fit:cover;
+}
+@media(max-width:420px){
+.photo .food-photo-v4{
+height:145px;
+}
+}
+</style>
+
+<script>
+// AI_PHOTOS_V5
+
+photoObserver.disconnect();
+
+recipePicture = function(r){
+if(r.id >= 1 && r.id <= 32){
+return `
+<img
+class="food-photo-v4"
+src="./images/${r.id}.jpg"
+alt="${r.name}"
+loading="lazy"
+>
+`;
+}
+
+return `
+<div class="recipe-placeholder">
+${recipeCategories[r.category] || "🍽️"}
+</div>
+`;
+};
+
+renderRecipes();
+
+console.log("32 AI PHOTOS READY");
+</script>
 </body>
 </html>
