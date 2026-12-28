@@ -1225,5 +1225,345 @@ renderRecipes();
 
 console.log("COMPACT CATEGORIES READY");
 </script>
+
+<style>
+.recipe-tools{
+background:var(--card);
+border:1px solid var(--border);
+border-radius:20px;
+padding:16px;
+margin-bottom:18px;
+}
+.recipe-category-grid{
+display:grid;
+grid-template-columns:repeat(4,minmax(0,1fr));
+gap:8px;
+margin:14px 0;
+}
+.recipe-category-grid button{
+min-height:65px;
+padding:8px 3px;
+}
+.recipe-category-grid .category-icon{
+font-size:23px;
+}
+.recipe-select{
+width:100%;
+background:var(--bg);
+color:var(--text);
+border:1px solid var(--border);
+border-radius:12px;
+padding:12px;
+font:inherit;
+font-size:14px;
+margin-top:8px;
+}
+.recipe-placeholder{
+display:grid;
+place-items:center;
+height:175px;
+background:var(--soft);
+font-size:58px;
+}
+.missing-label{
+font-size:12px;
+color:var(--muted);
+margin-top:6px;
+}
+@media(max-width:420px){
+.recipe-placeholder{height:135px}
+}
+</style>
+
+<script>
+// RECIPE_DATABASE_V3
+
+const recipeCategories = {
+"Усі":"🍽️",
+"Сніданки":"🍳",
+"Супи":"🍲",
+"Основні":"🍝",
+"Салати":"🥗",
+"Перекуси":"🥪",
+"Десерти":"🍰",
+"Напої":"🥤"
+};
+
+const originalCategories = [
+"Сніданки","Салати","Основні",
+"Сніданки","Перекуси","Основні",
+"Салати","Основні","Основні",
+"Десерти","Сніданки","Основні"
+];
+
+recipes.forEach((r,i)=>{
+r.category=originalCategories[i]||"Основні";
+});
+
+let dishCategory="Усі";
+let availability="all";
+let sorting="match";
+let recipeQuery="";
+
+const tools=document.createElement("div");
+tools.className="recipe-tools";
+
+tools.innerHTML=`
+<input class="search" id="recipeSearch"
+placeholder="🔍 Знайти страву...">
+
+<div class="recipe-category-grid"
+id="dishCategories"></div>
+
+<div class="small">Наявність продуктів</div>
+
+<select class="recipe-select" id="availability">
+<option value="all">Усі рецепти</option>
+<option value="ready">Можна приготувати зараз</option>
+<option value="one">Не вистачає 1 продукту</option>
+<option value="two">Не вистачає 1–2 продуктів</option>
+</select>
+
+<div class="small" style="margin-top:12px">
+Сортування
+</div>
+
+<select class="recipe-select" id="sorting">
+<option value="match">За збігом продуктів</option>
+<option value="time">Найшвидші</option>
+<option value="kcal">Найменше калорій</option>
+<option value="protein">Найбільше білка</option>
+</select>
+`;
+
+$("recipes").before(tools);
+
+function drawDishCategories(){
+const grid=$("dishCategories");
+grid.innerHTML="";
+
+Object.entries(recipeCategories).forEach(([name,emoji])=>{
+const b=document.createElement("button");
+
+b.className="category-tile"+
+(dishCategory===name?" active":"");
+
+b.innerHTML=`
+<span class="category-icon">${emoji}</span>
+<span class="category-name">${name}</span>
+`;
+
+b.onclick=()=>{
+dishCategory=name;
+drawDishCategories();
+renderRecipes();
+};
+
+grid.appendChild(b);
+});
+}
+
+function missingCount(r){
+return r.items.filter(i=>!selected.includes(i[0])).length;
+}
+
+filtered=function(){
+let list=[...recipes];
+
+if(mode==="favorites")
+list=list.filter(r=>favorites.includes(r.id));
+
+if(mode==="search"&&availability==="all")
+list=list.filter(r=>match(r)>0);
+
+if(dishCategory!=="Усі")
+list=list.filter(r=>r.category===dishCategory);
+
+if(recipeQuery)
+list=list.filter(r=>r.name.toLowerCase().includes(recipeQuery));
+
+if(availability==="ready")
+list=list.filter(r=>missingCount(r)===0);
+
+if(availability==="one")
+list=list.filter(r=>missingCount(r)===1);
+
+if(availability==="two")
+list=list.filter(r=>missingCount(r)>=1&&missingCount(r)<=2);
+
+if(category==="До 15 хв")
+list=list.filter(r=>r.time<=15);
+
+if(category==="ПП")
+list=list.filter(r=>r.kcal<=350);
+
+if(category==="Білкові")
+list=list.filter(r=>r.p>=25);
+
+if(category==="Бюджетні")
+list=list.filter(r=>r.items.every(
+i=>budgetProducts.includes(i[0])
+));
+
+if(sorting==="time")
+list.sort((a,b)=>a.time-b.time);
+else if(sorting==="kcal")
+list.sort((a,b)=>a.kcal-b.kcal);
+else if(sorting==="protein")
+list.sort((a,b)=>b.p-a.p);
+else
+list.sort((a,b)=>match(b)-match(a));
+
+return list;
+};
+
+function recipePicture(r){
+if(r.img)
+return `<img src="${image(r)}" alt="${r.name}" loading="lazy">`;
+
+return `<div class="recipe-placeholder"
+aria-label="${r.category}">
+${recipeCategories[r.category]||"🍽️"}
+</div>`;
+}
+
+renderRecipes=function(){
+const list=filtered();
+$("count").textContent=list.length+" страв";
+
+$("recipes").innerHTML=list.length
+?list.map(r=>`
+<article class="recipe" onclick="openRecipe(${r.id})">
+
+<div class="photo">
+${recipePicture(r)}
+
+<button class="favorite"
+aria-label="Обране"
+onclick="event.stopPropagation();toggleFavorite(${r.id})">
+${favorites.includes(r.id)?"♥":"♡"}
+</button>
+</div>
+
+<div class="info">
+<div class="small">${r.category}</div>
+<h3>${r.name}</h3>
+
+<div class="meta">
+◷ ${r.time} хв · ${r.kcal} ккал
+<br>Білки: ${r.p} г
+</div>
+
+${selected.length?`
+<div class="match">
+${match(r)}% продуктів є вдома
+</div>
+
+<div class="track">
+<div style="width:${match(r)}%"></div>
+</div>
+
+<div class="missing-label">
+${missingCount(r)===0
+?"✓ Можна приготувати"
+:"Не вистачає: "+missingCount(r)}
+</div>
+`:""}
+
+</div>
+</article>
+`).join("")
+:`<div class="empty">
+Не знайдено рецептів. Зміни фільтри.
+</div>`;
+};
+
+const previousRecipeOpen=openRecipe;
+
+openRecipe=function(id){
+previousRecipeOpen(id);
+
+const r=recipes.find(x=>x.id===id);
+
+if(!r.img){
+const photo=$("modal").querySelector("img");
+
+if(photo){
+const placeholder=document.createElement("div");
+placeholder.className="recipe-placeholder";
+placeholder.style.height="200px";
+placeholder.textContent=
+recipeCategories[r.category]||"🍽️";
+photo.replaceWith(placeholder);
+}
+}
+};
+
+$("recipeSearch").oninput=e=>{
+recipeQuery=e.target.value.toLowerCase().trim();
+renderRecipes();
+};
+
+$("availability").onchange=e=>{
+availability=e.target.value;
+renderRecipes();
+};
+
+$("sorting").onchange=e=>{
+sorting=e.target.value;
+renderRecipes();
+};
+
+document.querySelectorAll("nav button[data-page]")
+.forEach(b=>{
+b.addEventListener("click",()=>{
+dishCategory="Усі";
+availability="all";
+recipeQuery="";
+sorting="match";
+
+$("recipeSearch").value="";
+$("availability").value="all";
+$("sorting").value="match";
+
+drawDishCategories();
+renderRecipes();
+});
+});
+
+drawDishCategories();
+renderRecipes();
+
+fetch("./recipes.json")
+.then(response=>{
+if(!response.ok)
+throw new Error("Recipe database unavailable");
+
+return response.json();
+})
+.then(data=>{
+data.forEach(r=>{
+if(!recipes.some(x=>x.id===r.id))
+recipes.push(r);
+});
+
+renderRecipes();
+
+console.log(
+"FRIDGE AI RECIPES:",
+recipes.length
+);
+})
+.catch(error=>{
+console.error(error);
+
+const warning=document.createElement("p");
+warning.className="small";
+warning.textContent=
+"Додаткові рецепти тимчасово недоступні.";
+
+tools.appendChild(warning);
+});
+</script>
 </body>
 </html>
