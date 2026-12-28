@@ -1565,5 +1565,713 @@ warning.textContent=
 tools.appendChild(warning);
 });
 </script>
+
+<style>
+.portion-control{
+display:flex;
+align-items:center;
+justify-content:space-between;
+gap:12px;
+padding:16px;
+background:var(--soft);
+border-radius:16px;
+margin:18px 0;
+}
+.portion-buttons{
+display:flex;
+align-items:center;
+gap:15px;
+}
+.portion-buttons button{
+width:38px;
+height:38px;
+border:1px solid var(--border);
+border-radius:12px;
+background:var(--card);
+color:var(--text);
+font-size:22px;
+}
+.portion-buttons strong{
+font-size:20px;
+}
+.nutrition-v4{
+display:grid;
+grid-template-columns:repeat(4,minmax(0,1fr));
+gap:7px;
+margin:15px 0;
+}
+.nutrition-v4 div{
+background:var(--soft);
+padding:12px 4px;
+border-radius:13px;
+text-align:center;
+font-size:11px;
+}
+.nutrition-v4 strong{
+display:block;
+font-size:19px;
+margin-bottom:5px;
+}
+.ingredient-v4{
+display:flex;
+align-items:center;
+gap:10px;
+padding:14px 0;
+border-bottom:1px solid var(--border);
+}
+.ingredient-v4 input{
+width:20px;
+height:20px;
+accent-color:var(--green);
+}
+.ingredient-v4.checked{
+opacity:.5;
+text-decoration:line-through;
+}
+.ingredient-amount{
+margin-left:auto;
+white-space:nowrap;
+font-weight:700;
+}
+.cook-step{
+background:var(--soft);
+padding:22px;
+border-radius:18px;
+line-height:1.7;
+margin:15px 0;
+}
+.cook-navigation{
+display:flex;
+gap:10px;
+}
+.cook-navigation button{
+flex:1;
+}
+.timer-box{
+text-align:center;
+background:var(--soft);
+border-radius:20px;
+padding:20px;
+margin:18px 0;
+}
+.timer-value{
+font-size:42px;
+font-weight:750;
+font-variant-numeric:tabular-nums;
+margin:12px 0;
+}
+.timer-input{
+width:100%;
+max-width:130px;
+padding:10px;
+border:1px solid var(--border);
+background:var(--card);
+color:var(--text);
+border-radius:12px;
+text-align:center;
+}
+.food-photo-v4{
+width:100%;
+height:175px;
+object-fit:cover;
+display:block;
+}
+.modal .food-photo-v4{
+height:230px;
+}
+.photo-credit{
+font-size:10px;
+color:var(--muted);
+padding:5px 10px;
+}
+.photo-credit a{
+color:var(--muted);
+}
+@media(max-width:420px){
+.food-photo-v4{height:135px}
+.modal .food-photo-v4{height:220px}
+}
+</style>
+
+<script>
+// FRIDGE_COOKING_V4
+
+const photoSearchTerms = {
+1:"cheese omelette",
+2:"chicken avocado salad",
+3:"creamy chicken pasta",
+4:"banana oatmeal porridge",
+5:"avocado egg toast",
+6:"rice with vegetables",
+7:"tuna egg salad",
+8:"fried potatoes mushrooms",
+9:"buckwheat chicken",
+10:"yogurt fruit bowl",
+11:"vegetable omelette",
+12:"creamy mushroom pasta",
+13:"syrniki",
+14:"shakshuka",
+15:"banana pancakes",
+16:"mushroom omelette",
+17:"chicken vegetable soup",
+18:"pumpkin cream soup",
+19:"lentil soup",
+20:"baked salmon fillet",
+21:"chicken broccoli",
+22:"bulgur vegetables",
+23:"potato cheese casserole",
+24:"Greek salad",
+25:"beetroot feta walnut salad",
+26:"chickpea salad",
+27:"chicken wrap",
+28:"tuna toast",
+29:"baked apple dessert",
+30:"chocolate yogurt dessert",
+31:"banana smoothie",
+32:"berry smoothie"
+};
+
+let photoCache = load("fridge_photo_cache_v4",{});
+let photoRequests = new Map();
+
+function safePhotoURL(value){
+try{
+const u = new URL(value);
+return u.protocol==="https:" &&
+(
+u.hostname==="upload.wikimedia.org" ||
+u.hostname==="commons.wikimedia.org"
+);
+}catch{return false}
+}
+
+async function findDishPhoto(r){
+const cached=photoCache[r.id];
+
+if(cached && safePhotoURL(cached.url))
+return cached;
+
+if(photoRequests.has(r.id))
+return photoRequests.get(r.id);
+
+const request=(async()=>{
+const term=photoSearchTerms[r.id]||r.name;
+
+const params=new URLSearchParams({
+action:"query",
+generator:"search",
+gsrsearch:term+" filetype:bitmap",
+gsrnamespace:"6",
+gsrlimit:"8",
+prop:"imageinfo",
+iiprop:"url|mime",
+iiurlwidth:"700",
+format:"json",
+origin:"*"
+});
+
+const response=await fetch(
+"https://commons.wikimedia.org/w/api.php?"+params
+);
+
+if(!response.ok)return null;
+
+const data=await response.json();
+
+const pages=Object.values(
+data.query?.pages||{}
+).sort((a,b)=>(a.index||0)-(b.index||0));
+
+const page=pages.find(p=>{
+const info=p.imageinfo?.[0];
+
+return info &&
+["image/jpeg","image/png","image/webp"]
+.includes(info.mime) &&
+safePhotoURL(info.thumburl);
+});
+
+if(!page)return null;
+
+const info=page.imageinfo[0];
+
+const result={
+url:info.thumburl,
+source:info.descriptionurl
+};
+
+photoCache[r.id]=result;
+
+try{
+localStorage.setItem(
+"fridge_photo_cache_v4",
+JSON.stringify(photoCache)
+);
+}catch{}
+
+return result;
+})().catch(()=>null);
+
+photoRequests.set(r.id,request);
+return request;
+}
+
+recipePicture=function(r){
+return `<div class="recipe-placeholder"
+data-dish-photo="${r.id}">
+${recipeCategories[r.category]||"🍽️"}
+</div>`;
+};
+
+async function loadDishPhoto(el){
+const id=Number(el.dataset.dishPhoto);
+const r=recipes.find(x=>x.id===id);
+
+if(!r)return;
+
+const photo=await findDishPhoto(r);
+
+if(!photo||!el.isConnected)return;
+
+const img=document.createElement("img");
+
+img.className="food-photo-v4";
+img.alt=r.name;
+img.src=photo.url;
+img.loading="lazy";
+
+img.onload=()=>{
+if(!el.isConnected)return;
+
+const wrapper=document.createElement("div");
+wrapper.appendChild(img);
+
+if(safePhotoURL(photo.source)){
+const credit=document.createElement("div");
+credit.className="photo-credit";
+
+const link=document.createElement("a");
+link.href=photo.source;
+link.target="_blank";
+link.rel="noopener noreferrer";
+link.textContent="Фото: Wikimedia Commons";
+link.onclick=e=>e.stopPropagation();
+
+credit.appendChild(link);
+wrapper.appendChild(credit);
+}
+
+el.replaceWith(wrapper);
+};
+}
+
+const photoObserver=new IntersectionObserver(
+entries=>{
+entries.forEach(entry=>{
+if(entry.isIntersecting){
+photoObserver.unobserve(entry.target);
+loadDishPhoto(entry.target);
+}
+});
+},{rootMargin:"200px"}
+);
+
+function observePhotos(){
+document.querySelectorAll("[data-dish-photo]")
+.forEach(el=>photoObserver.observe(el));
+}
+
+const oldRenderV4=renderRecipes;
+
+renderRecipes=function(){
+oldRenderV4();
+observePhotos();
+};
+
+let currentRecipe=null;
+let portionCount=1;
+let checkedIngredients=new Set();
+let currentStep=0;
+let cookingMode=false;
+let timerInterval=null;
+let timerDeadline=0;
+let timerSeconds=0;
+
+function scaleAmount(amount,n){
+return amount.replace(
+/^([0-9]+(?:[.,][0-9]+)?)/,
+value=>{
+const result=Number(value.replace(",","."))*n;
+return Number(result.toFixed(2))
+.toString().replace(".",",");
+}
+);
+}
+
+function stopCookingTimer(){
+clearInterval(timerInterval);
+timerInterval=null;
+}
+
+function timerText(){
+const m=Math.floor(timerSeconds/60);
+const sec=timerSeconds%60;
+
+return String(m).padStart(2,"0")+":"+
+String(sec).padStart(2,"0");
+}
+
+function updateTimerDisplay(){
+const el=$("cookingTimer");
+if(el)el.textContent=timerText();
+}
+
+function startCookingTimer(){
+if(timerInterval)return;
+
+if(timerSeconds<=0){
+const minutes=Number($("timerMinutes").value);
+
+if(!Number.isFinite(minutes)||
+minutes<1||minutes>180){
+alert("Вкажи від 1 до 180 хвилин");
+return;
+}
+
+timerSeconds=Math.round(minutes*60);
+}
+
+timerDeadline=Date.now()+timerSeconds*1000;
+
+updateTimerDisplay();
+
+timerInterval=setInterval(()=>{
+timerSeconds=Math.max(
+0,Math.ceil((timerDeadline-Date.now())/1000)
+);
+
+updateTimerDisplay();
+
+if(timerSeconds===0){
+stopCookingTimer();
+alert("⏰ Час приготування завершено!");
+}
+},250);
+}
+
+function pauseCookingTimer(){
+if(timerInterval){
+timerSeconds=Math.max(
+0,Math.ceil((timerDeadline-Date.now())/1000)
+);
+}
+
+stopCookingTimer();
+updateTimerDisplay();
+}
+
+function resetCookingTimer(){
+stopCookingTimer();
+timerSeconds=0;
+updateTimerDisplay();
+}
+
+function changePortions(delta){
+portionCount=Math.min(
+10,Math.max(1,portionCount+delta)
+);
+drawCookingRecipe();
+}
+
+function checkIngredient(index){
+if(checkedIngredients.has(index))
+checkedIngredients.delete(index);
+else
+checkedIngredients.add(index);
+
+const row=document.querySelector(
+'[data-ingredient-index="'+index+'"]'
+);
+
+if(row)
+row.classList.toggle(
+"checked",
+checkedIngredients.has(index)
+);
+}
+
+function addScaledShopping(){
+const r=currentRecipe;
+let added=0;
+
+r.items.forEach(([name,amount])=>{
+if(selected.includes(name))return;
+
+const label=name+" — "+
+scaleAmount(amount,portionCount);
+
+if(!shopping.some(x=>x.name===label)){
+shopping.push({name:label,done:false});
+added++;
+}
+});
+
+saveShopping();
+
+alert(added
+?"Додано до покупок: "+added
+:"Немає нових продуктів для додавання");
+}
+
+function changeCookingStep(delta){
+currentStep=Math.min(
+currentRecipe.steps.length-1,
+Math.max(0,currentStep+delta)
+);
+
+drawCookingRecipe();
+}
+
+function toggleCookingMode(){
+cookingMode=!cookingMode;
+currentStep=0;
+drawCookingRecipe();
+}
+
+function drawCookingRecipe(){
+const r=currentRecipe;
+if(!r)return;
+
+const modal=$("modal");
+const previousScroll=modal.scrollTop;
+
+modal.innerHTML=`
+<button class="icon-btn close"
+onclick="closeRecipe()">✕</button>
+
+${recipePicture(r)}
+
+<div class="modal-content">
+
+<div class="small">${r.category}</div>
+
+<h2>${r.name}</h2>
+
+<p class="small">
+◷ ${r.time} хв ·
+${r.kcal} ккал на порцію
+</p>
+
+<div class="portion-control">
+
+<strong>Кількість порцій</strong>
+
+<div class="portion-buttons">
+
+<button onclick="changePortions(-1)"
+${portionCount===1?"disabled":""}>−</button>
+
+<strong>${portionCount}</strong>
+
+<button onclick="changePortions(1)"
+${portionCount===10?"disabled":""}>+</button>
+
+</div>
+</div>
+
+<div class="small">
+Харчова цінність на всі порції
+</div>
+
+<div class="nutrition-v4">
+
+${[
+[r.kcal,"ккал"],
+[r.p,"Білки, г"],
+[r.f,"Жири, г"],
+[r.c,"Вуглеводи, г"]
+].map(([value,label])=>`
+<div>
+<strong>${Math.round(value*portionCount)}</strong>
+${label}
+</div>
+`).join("")}
+
+</div>
+
+<h2>Інгредієнти</h2>
+
+${r.items.map(([name,amount],index)=>`
+<label
+data-ingredient-index="${index}"
+class="ingredient-v4
+${checkedIngredients.has(index)?"checked":""}">
+
+<input type="checkbox"
+${checkedIngredients.has(index)?"checked":""}
+onchange="checkIngredient(${index})">
+
+<span>
+${selected.includes(name)?"🟢":"⚪"}
+${name}
+</span>
+
+<span class="ingredient-amount">
+${scaleAmount(amount,portionCount)}
+</span>
+
+</label>
+`).join("")}
+
+<button class="secondary-button"
+onclick="addScaledShopping()">
+🛒 Додати відсутні продукти
+</button>
+
+<h2>Приготування</h2>
+
+<button class="primary"
+onclick="toggleCookingMode()">
+${cookingMode
+?"Показати всі кроки"
+:"▶ Почати готувати"}
+</button>
+
+${cookingMode?`
+
+<div class="cook-step">
+
+<div class="small">
+Крок ${currentStep+1} з ${r.steps.length}
+</div>
+
+<p>${r.steps[currentStep]}</p>
+
+</div>
+
+<div class="track">
+<div style="width:${
+(currentStep+1)/r.steps.length*100
+}%"></div>
+</div>
+
+<div class="cook-navigation">
+
+<button class="secondary-button"
+onclick="changeCookingStep(-1)"
+${currentStep===0?"disabled":""}>
+← Назад
+</button>
+
+<button class="primary"
+onclick="${
+currentStep===r.steps.length-1
+?"toggleCookingMode()"
+:"changeCookingStep(1)"
+}">
+${currentStep===r.steps.length-1
+?"Готово ✓"
+:"Далі →"}
+</button>
+
+</div>
+
+`:r.steps.map((step,index)=>`
+<div class="step">
+<span class="number">${index+1}</span>
+${step}
+</div>
+`).join("")}
+
+<div class="timer-box">
+
+<strong>⏱ Кухонний таймер</strong>
+
+<div class="timer-value" id="cookingTimer">
+${timerText()}
+</div>
+
+<input class="timer-input"
+id="timerMinutes"
+type="number"
+min="1"
+max="180"
+value="${r.time}">
+
+<span class="small"> хв</span>
+
+<div class="cook-navigation">
+
+<button class="primary"
+onclick="startCookingTimer()">
+Старт
+</button>
+
+<button class="secondary-button"
+onclick="pauseCookingTimer()">
+Пауза
+</button>
+
+</div>
+
+<button class="secondary-button"
+onclick="resetCookingTimer()">
+Скинути таймер
+</button>
+
+</div>
+
+<button class="secondary-button"
+onclick="toggleFavorite(${r.id});drawCookingRecipe()">
+${favorites.includes(r.id)
+?"♥ Видалити з обраного"
+:"♡ Зберегти рецепт"}
+</button>
+
+<p class="small">
+Харчова цінність орієнтовна.
+Фото ілюстративне.
+Час приготування може змінюватися
+залежно від кількості порцій.
+</p>
+
+</div>`;
+
+modal.scrollTop=previousScroll;
+
+observePhotos();
+}
+
+openRecipe=function(id){
+stopCookingTimer();
+
+currentRecipe=recipes.find(x=>x.id===id);
+
+if(!currentRecipe)return;
+
+portionCount=1;
+checkedIngredients=new Set();
+currentStep=0;
+cookingMode=false;
+timerSeconds=0;
+
+$("overlay").classList.add("open");
+document.body.style.overflow="hidden";
+
+drawCookingRecipe();
+$("modal").scrollTop=0;
+};
+
+const closeRecipeV4=closeRecipe;
+
+closeRecipe=function(){
+stopCookingTimer();
+closeRecipeV4();
+};
+
+renderRecipes();
+
+console.log("FRIDGE COOKING V4 READY");
+</script>
 </body>
 </html>
