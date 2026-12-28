@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#38683c">
+<title>FridgeAI — Що приготуємо сьогодні?</title>
+<style>
+*{box-sizing:border-box}
+:root{
+--bg:#f5f7f1;
+--card:#fff;
+--text:#203b29;
+--muted:#748075;
+--green:#38683c;
+--soft:#e3eddc;
+--border:#e0e6dc;
+}
+body.dark{
+--bg:#141b16;
+--card:#202a22;
+--text:#edf5e9;
+--muted:#a4b5a4;
+--green:#72a96b;
+--soft:#2d3e2e;
+--border:#364538;
+}
+body{
+margin:0;background:var(--bg);color:var(--text);
+font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+padding-bottom:100px;
+}
+button,input{font:inherit}
+button{cursor:pointer}
+header{
+max-width:1100px;margin:auto;padding:22px;
+display:flex;align-items:center;justify-content:space-between;
+}
+.logo{font-size:28px;font-weight:850;letter-spacing:-1.5px}
+.logo span{color:var(--green)}
+.icon-btn{
+background:var(--card);color:var(--text);
+border:1px solid var(--border);border-radius:15px;
+padding:12px;font-size:20px;
+}
+main{max-width:1100px;margin:auto;padding:0 20px}
+h1{font-size:clamp(29px,5vw,44px);letter-spacing:-1.5px;margin:15px 0 8px}
+h2{font-size:22px;margin:28px 0 14px}
+p{line-height:1.6}
+.subtitle{color:var(--muted);margin-top:0}
+.hero{
+background:var(--soft);border-radius:26px;
+display:flex;align-items:center;overflow:hidden;
+min-height:190px;margin:24px 0;
+}
+.hero-text{padding:24px;flex:1}
+.hero h2{margin:0 0 10px;font-size:25px}
+.hero p{font-size:14px;margin:0}
+.hero img{width:40%;height:210px;object-fit:cover}
+.search{
+width:100%;padding:16px;border-radius:15px;
+background:var(--card);color:var(--text);
+border:1px solid var(--border);outline:none;
+}
+.chips{display:flex;flex-wrap:wrap;gap:9px;margin:15px 0}
+.chip{
+border:1px solid var(--border);
+background:var(--card);color:var(--text);
+padding:10px 15px;border-radius:30px;font-size:14px;
+}
+.chip.active{background:var(--green);color:white;border-color:var(--green)}
+.selected{
+background:var(--soft);border-radius:16px;padding:14px;
+font-size:14px;line-height:1.8;
+}
+.primary{
+width:100%;border:0;border-radius:16px;
+padding:17px;background:var(--green);
+color:white;font-weight:750;margin-top:15px;
+}
+.section-head{
+display:flex;align-items:center;justify-content:space-between;
+}
+.small{font-size:13px;color:var(--muted)}
+.grid{
+display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+gap:14px;
+}
+.recipe{
+background:var(--card);border:1px solid var(--border);
+border-radius:20px;overflow:hidden;cursor:pointer;
+}
+.photo{position:relative}
+.photo img{
+width:100%;height:175px;object-fit:cover;display:block;
+background:var(--soft);
+}
+.favorite{
+position:absolute;right:10px;top:10px;
+background:#ffffffeb;border:0;border-radius:50%;
+width:38px;height:38px;font-size:22px;color:#38683c;
+}
+.info{padding:15px}
+.info h3{margin:0 0 10px;font-size:17px}
+.meta{color:var(--muted);font-size:12px;line-height:1.8}
+.match{font-size:13px;font-weight:700;color:var(--green);margin-top:12px}
+.track{height:6px;background:var(--soft);border-radius:8px;margin-top:7px;overflow:hidden}
+.track div{height:100%;background:var(--green);border-radius:8px}
+nav{
+position:fixed;bottom:0;left:0;right:0;z-index:5;
+background:var(--card);border-top:1px solid var(--border);
+display:flex;justify-content:space-evenly;
+padding:12px 5px calc(12px + env(safe-area-inset-bottom));
+}
+nav button{
+background:none;border:0;color:var(--muted);
+font-size:11px;display:flex;flex-direction:column;
+align-items:center;gap:5px;
+}
+nav button span{font-size:24px}
+nav button.active{color:var(--green);font-weight:bold}
+.overlay{
+position:fixed;inset:0;background:#0009;
+z-index:10;display:none;align-items:center;
+justify-content:center;padding:15px;
+}
+.overlay.open{display:flex}
+.modal{
+background:var(--card);border-radius:25px;
+width:100%;max-width:650px;max-height:90vh;
+overflow:auto;position:relative;
+}
+.modal img{width:100%;height:230px;object-fit:cover}
+.modal-content{padding:22px}
+.close{position:absolute;right:12px;top:12px}
+.nutrition{
+display:grid;grid-template-columns:repeat(3,1fr);
+gap:8px;margin:20px 0;
+}
+.nutrition div{
+background:var(--soft);border-radius:14px;
+text-align:center;padding:15px 5px;font-size:13px;
+}
+.nutrition strong{display:block;font-size:20px;margin-bottom:5px}
+.line{padding:12px 0;border-bottom:1px solid var(--border)}
+.step{display:flex;gap:12px;margin:15px 0;line-height:1.6}
+.number{
+background:var(--soft);border-radius:50%;
+width:30px;height:30px;flex-shrink:0;
+display:grid;place-items:center;font-weight:bold;
+}
+.empty{text-align:center;padding:45px 10px;color:var(--muted)}
+@media(min-width:800px){
+.grid{grid-template-columns:repeat(3,1fr)}
+.photo img{height:210px}
+.hero img{height:240px}
+}
+@media(max-width:420px){
+main{padding:0 14px}
+.photo img{height:135px}
+.info{padding:11px}
+.info h3{font-size:15px}
+.hero-text{padding:18px}
+.hero h2{font-size:21px}
+}
+</style>
+</head>
+<body>
+
+<header>
+<div class="logo">fridge<span>.ai</span> 🌿</div>
+<button class="icon-btn" id="theme">☾</button>
+</header>
+
+<main>
+<section id="home">
+<h1>Що приготуємо сьогодні?</h1>
+<p class="subtitle">Смачні страви з того, що вже є вдома.</p>
+
+<div class="hero">
+<div class="hero-text">
+<h2>Твій холодильник</h2>
+<p>Менше витрат.<br>Більше смачних ідей.</p>
+</div>
+<img src="https://images.unsplash.com/photo-1542838132-92c53300491e?w=600&auto=format&fit=crop" alt="Свіжі продукти">
+</div>
+
+<h2>Додай свої продукти</h2>
+<input class="search" id="search" placeholder="🔍 Знайти продукт...">
+<div class="chips" id="ingredients"></div>
+<div class="selected" id="selected"></div>
+
+<h2>Що бажаєш приготувати?</h2>
+<div class="chips" id="filters"></div>
+<button class="primary" id="find">Знайти рецепти →</button>
+</section>
+
+<section id="results">
+<div class="section-head">
+<h2 id="resultTitle">Популярні рецепти</h2>
+<span class="small" id="count"></span>
+</div>
+<div class="grid" id="recipes"></div>
+</section>
+</main>
+
+<nav>
+<button class="active" data-page="home"><span>⌂</span>Головна</button>
+<button data-page="products"><span>🥦</span>Продукти</button>
+<button data-page="recipes"><span>▤</span>Рецепти</button>
+<button data-page="favorites"><span>♡</span>Обране</button>
+</nav>
+
+<div class="overlay" id="overlay">
+<div class="modal" id="modal"></div>
+</div>
+
+<script>
+const products=[
+"Яйця","Курка","Сир","Картопля","Помідори",
+"Огірки","Рис","Макарони","Гриби","Молоко",
+"Цибуля","Морква","Тунець","Авокадо","Хліб",
+"Вівсянка","Банан","Яблуко","Йогурт","Вершки",
+"Капуста","Квасоля","Гречка","Лосось","Часник",
+"Шпинат","Броколі","Перець","Борошно","Кабачок"
+];
+
+const recipes=[
+{
+id:1,name:"Омлет із сиром",time:10,kcal:310,p:23,f:23,c:3,
+img:"photo-1525351484163-7529414344d8",
+items:[["Яйця","3 шт."],["Сир","40 г"],["Молоко","30 мл"]],
+steps:["Збий яйця з молоком.","Натри сир.","Вилий суміш на розігріту пательню.","Додай сир і готуй до повної готовності."]
+},
+{
+id:2,name:"Салат з куркою",time:20,kcal:340,p:38,f:16,c:11,
+img:"photo-1512621776951-a57141f2eefd",
+items:[["Курка","150 г"],["Помідори","100 г"],["Огірки","100 г"],["Авокадо","50 г"]],
+steps:["Приготуй курку до повної готовності.","Наріж овочі та авокадо.","Змішай усі інгредієнти.","Додай сіль і спеції за смаком."]
+},
+{
+id:3,name:"Вершкова паста з куркою",time:25,kcal:570,p:44,f:22,c:49,
+img:"photo-1473093295043-cdd812d0e601",
+items:[["Курка","150 г"],["Макарони","60 г"],["Вершки","50 мл"],["Сир","30 г"]],
+steps:["Відвари макарони.","Наріж та обсмаж курку до готовності.","Додай вершки та сир.","Змішай із макаронами."]
+},
+{
+id:4,name:"Вівсянка з бананом",time:10,kcal:350,p:12,f:8,c:58,
+img:"photo-1517673400267-0251440c45dc",
+items:[["Вівсянка","50 г"],["Банан","1 шт."],["Молоко","150 мл"]],
+steps:["Залий вівсянку молоком.","Вари 5–7 хвилин.","Наріж банан.","Додай банан до каші."]
+},
+{
+id:5,name:"Тости з авокадо",time:10,kcal:360,p:15,f:21,c:28,
+img:"photo-1525351484163-7529414344d8",
+items:[["Хліб","2 скибки"],["Авокадо","70 г"],["Яйця","1 шт."]],
+steps:["Підсмаж хліб.","Розімни авокадо.","Приготуй яйце.","Виклади інгредієнти на тости."]
+},
+{
+id:6,name:"Рис з овочами",time:25,kcal:320,p:8,f:5,c:61,
+img:"photo-1512058564366-18510be2db19",
+items:[["Рис","70 г"],["Морква","70 г"],["Цибуля","50 г"],["Перець","100 г"]],
+steps:["Відвари рис.","Наріж овочі.","Протушкуй овочі до м'якості.","Додай рис і перемішай."]
+},
+{
+id:7,name:"Салат з тунцем",time:10,kcal:290,p:34,f:13,c:9,
+img:"photo-1512621776951-a57141f2eefd",
+items:[["Тунець","120 г"],["Яйця","1 шт."],["Огірки","100 г"],["Помідори","100 г"]],
+steps:["Відвари яйце.","Наріж овочі.","Додай тунець та яйце.","Перемішай і приправ за смаком."]
+},
+{
+id:8,name:"Картопля з грибами",time:30,kcal:340,p:9,f:12,c:49,
+img:"photo-1518977676601-b53f82aba655",
+items:[["Картопля","250 г"],["Гриби","150 г"],["Цибуля","50 г"]],
+steps:["Наріж картоплю та гриби.","Обсмаж цибулю.","Додай гриби.","Додай картоплю та готуй до м'якості."]
+},
+{
+id:9,name:"Гречка з куркою",time:30,kcal:440,p:42,f:9,c:48,
+img:"photo-1511690743698-d9d85f2fbf38",
+items:[["Гречка","60 г"],["Курка","150 г"],["Морква","70 г"]],
+steps:["Промий і відвари гречку.","Наріж курку.","Приготуй курку з морквою до готовності.","Змішай з гречкою."]
+},
+{
+id:10,name:"Йогурт з фруктами",time:5,kcal:240,p:12,f:5,c:37,
+img:"photo-1488477181946-6428a0291777",
+items:[["Йогурт","200 г"],["Банан","1 шт."],["Яблуко","100 г"]],
+steps:["Наріж фрукти.","Виклади йогурт у миску.","Додай фрукти та перемішай."]
+},
+{
+id:11,name:"Овочевий омлет",time:15,kcal:250,p:19,f:16,c:7,
+img:"photo-1525351484163-7529414344d8",
+items:[["Яйця","3 шт."],["Помідори","100 г"],["Шпинат","50 г"]],
+steps:["Наріж помідори.","Збий яйця.","Додай овочі на пательню.","Залий яйцями та готуй до готовності."]
+},
+{
+id:12,name:"Паста з грибами",time:25,kcal:460,p:16,f:18,c:59,
+img:"photo-1473093295043-cdd812d0e601",
+items:[["Макарони","70 г"],["Гриби","150 г"],["Вершки","50 мл"],["Цибуля","50 г"]],
+steps:["Відвари макарони.","Обсмаж цибулю та гриби.","Додай вершки.","Змішай соус із макаронами."]
+}
+];
+
+const filters=["Усі","До 15 хв","ПП","Білкові","Бюджетні"];
+const budgetProducts=["Яйця","Картопля","Рис","Макарони","Цибуля","Морква","Вівсянка","Молоко","Гречка","Капуста","Борошно"];
+
+function load(key,fallback){
+try{return JSON.parse(localStorage.getItem(key))??fallback}
+catch{return fallback}
+}
+let selected=load("fridge_products",[]);
+let favorites=load("fridge_favorites",[]);
+let category="Усі";
+let mode="popular";
+const $=id=>document.getElementById(id);
+
+function save(){
+localStorage.setItem("fridge_products",JSON.stringify(selected));
+localStorage.setItem("fridge_favorites",JSON.stringify(favorites));
+}
+
+function image(r){
+return "https://images.unsplash.com/"+r.img+"?w=700&auto=format&fit=crop&q=80";
+}
+
+function match(r){
+return Math.round(r.items.filter(i=>selected.includes(i[0])).length/r.items.length*100);
+}
+
+function renderProducts(){
+const query=$("search").value.toLowerCase().trim();
+$("ingredients").innerHTML="";
+products.filter(p=>p.toLowerCase().includes(query)).forEach(p=>{
+const b=document.createElement("button");
+b.className="chip"+(selected.includes(p)?" active":"");
+b.textContent=(selected.includes(p)?"✓ ":"+ ")+p;
+b.onclick=()=>{
+selected=selected.includes(p)?selected.filter(x=>x!==p):[...selected,p];
+save();renderProducts();renderRecipes();
+};
+$("ingredients").appendChild(b);
+});
+$("selected").textContent=selected.length?
+"Обрано ("+selected.length+"): "+selected.join(", "):
+"Обери продукти, які є вдома.";
+}
+
+function renderFilters(){
+$("filters").innerHTML="";
+filters.forEach(f=>{
+const b=document.createElement("button");
+b.className="chip"+(category===f?" active":"");
+b.textContent=f;
+b.onclick=()=>{category=f;renderFilters();renderRecipes()};
+$("filters").appendChild(b);
+});
+}
+
+function filtered(){
+let list=[...recipes];
+if(mode==="favorites")list=list.filter(r=>favorites.includes(r.id));
+if(mode==="search")list=list.filter(r=>match(r)>0);
+if(category==="До 15 хв")list=list.filter(r=>r.time<=15);
+if(category==="ПП")list=list.filter(r=>r.kcal<=350);
+if(category==="Білкові")list=list.filter(r=>r.p>=25);
+if(category==="Бюджетні")list=list.filter(r=>r.items.every(i=>budgetProducts.includes(i[0])));
+if(selected.length)list.sort((a,b)=>match(b)-match(a));
+return list;
+}
+
+function renderRecipes(){
+const list=filtered();
+$("count").textContent=list.length+" страв";
+$("recipes").innerHTML=list.length?list.map(r=>`
+<article class="recipe" onclick="openRecipe(${r.id})">
+<div class="photo">
+<img src="${image(r)}" alt="${r.name}" loading="lazy">
+<button class="favorite" aria-label="Обране" onclick="event.stopPropagation();toggleFavorite(${r.id})">${favorites.includes(r.id)?"♥":"♡"}</button>
+</div>
+<div class="info">
+<h3>${r.name}</h3>
+<div class="meta">◷ ${r.time} хв · ${r.kcal} ккал<br>Білки: ${r.p} г</div>
+${selected.length?`<div class="match">${match(r)}% продуктів є вдома</div>
+<div class="track"><div style="width:${match(r)}%"></div></div>`:""}
+</div>
+</article>`).join(""):`<div class="empty">Поки немає відповідних рецептів. Спробуй змінити фільтри або додати продукти.</div>`;
+}
+
+function toggleFavorite(id){
+favorites=favorites.includes(id)?favorites.filter(x=>x!==id):[...favorites,id];
+save();renderRecipes();
+}
+
+function openRecipe(id){
+const r=recipes.find(x=>x.id===id);
+$("modal").innerHTML=`
+<button class="icon-btn close" onclick="closeRecipe()">✕</button>
+<img src="${image(r)}" alt="${r.name}">
+<div class="modal-content">
+<h2>${r.name}</h2>
+<p class="small">◷ ${r.time} хв · ${r.kcal} ккал · 1 порція</p>
+<div class="nutrition">
+<div><strong>${r.p} г</strong>Білки</div>
+<div><strong>${r.f} г</strong>Жири</div>
+<div><strong>${r.c} г</strong>Вуглеводи</div>
+</div>
+<h2>Інгредієнти</h2>
+${r.items.map(i=>`<div class="line">${selected.includes(i[0])?"🟢":"⚪"} ${i[0]} — ${i[1]}</div>`).join("")}
+<h2>Приготування</h2>
+${r.steps.map((s,i)=>`<div class="step"><span class="number">${i+1}</span>${s}</div>`).join("")}
+<p class="small">Харчова цінність орієнтовна. Фото ілюстративне. Сіль, спеції та олію додавай за потреби.</p>
+<button class="primary" onclick="toggleFavorite(${r.id});openRecipe(${r.id})">${favorites.includes(r.id)?"♥ Видалити з обраного":"♡ Зберегти рецепт"}</button>
+</div>`;
+$("overlay").classList.add("open");
+document.body.style.overflow="hidden";
+}
+
+function closeRecipe(){
+$("overlay").classList.remove("open");
+document.body.style.overflow="";
+}
+
+$("overlay").onclick=e=>{if(e.target===$("overlay"))closeRecipe()};
+$("search").oninput=renderProducts;
+$("find").onclick=()=>{
+if(!selected.length){alert("Спочатку обери продукти");return}
+mode="search";
+$("resultTitle").textContent="Твої рецепти";
+renderRecipes();
+$("results").scrollIntoView({behavior:"smooth"});
+};
+
+document.querySelectorAll("nav button").forEach(b=>{
+b.onclick=()=>{
+document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
+b.classList.add("active");
+const page=b.dataset.page;
+$("home").style.display=["home","products"].includes(page)?"block":"none";
+mode=page==="favorites"?"favorites":"popular";
+category="Усі";
+$("resultTitle").textContent=page==="favorites"?"Обрані рецепти":page==="recipes"?"Усі рецепти":"Популярні рецепти";
+renderFilters();renderRecipes();
+if(page==="products")$("search").scrollIntoView({behavior:"smooth"});
+else window.scrollTo({top:0,behavior:"smooth"});
+};
+});
+
+if(load("fridge_dark",false))document.body.classList.add("dark");
+$("theme").onclick=()=>{
+document.body.classList.toggle("dark");
+localStorage.setItem("fridge_dark",JSON.stringify(document.body.classList.contains("dark")));
+$("theme").textContent=document.body.classList.contains("dark")?"☀":"☾";
+};
+renderProducts();renderFilters();renderRecipes();
+</script>
+</body>
+</html>
