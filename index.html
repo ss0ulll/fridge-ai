@@ -1466,7 +1466,7 @@ ${match(r)}% продуктів є вдома
 <div class="missing-label">
 ${missingCount(r)===0
 ?"✓ Можна приготувати"
-:"Не вистачає: "+missingCount(r)}
+:"Не вистачає: "+fridgeMissingNames(r).join(", ")}
 </div>
 `:""}
 
@@ -2005,7 +2005,7 @@ const r=currentRecipe;
 let added=0;
 
 r.items.forEach(([name,amount])=>{
-if(selected.includes(name))return;
+if(window.hasFridgeIngredient ? hasFridgeIngredient(name) : selected.includes(name))return;
 
 const label=name+" — "+
 scaleAmount(amount,portionCount);
@@ -2112,7 +2112,7 @@ ${checkedIngredients.has(index)?"checked":""}
 onchange="checkIngredient(${index})">
 
 <span>
-${selected.includes(name)?"🟢":"⚪"}
+${(window.hasFridgeIngredient?hasFridgeIngredient(name):selected.includes(name))?"🟢":"⚪"}
 ${name}
 </span>
 
@@ -2320,5 +2320,614 @@ renderRecipes();
 
 console.log("32 AI PHOTOS READY");
 </script>
+
+<style>
+nav button{
+flex:1;
+min-width:0;
+padding:0 2px;
+font-size:10px
+}
+.week-days{
+display:grid;
+grid-template-columns:repeat(7,1fr);
+gap:5px;
+margin:18px 0
+}
+.week-day{
+background:var(--card);
+color:var(--text);
+border:1px solid var(--border);
+border-radius:14px;
+padding:12px 2px;
+font-size:12px
+}
+.week-day.active{
+background:var(--green);
+color:white
+}
+.week-day strong{
+display:block;
+font-size:20px;
+margin:5px
+}
+.plan-card{
+background:var(--card);
+border:1px solid var(--border);
+border-radius:20px;
+padding:16px;
+margin:12px 0
+}
+.plan-card select{
+width:100%;
+padding:12px;
+background:var(--bg);
+color:var(--text);
+border:1px solid var(--border);
+border-radius:12px;
+font:inherit
+}
+.plan-photo{
+display:flex;
+align-items:center;
+gap:12px;
+margin-top:12px
+}
+.plan-photo img{
+width:85px;
+height:70px;
+object-fit:cover;
+border-radius:12px
+}
+.plan-info{
+flex:1
+}
+.plan-quantity{
+display:flex;
+align-items:center;
+justify-content:space-between;
+margin-top:15px
+}
+.plan-quantity button{
+background:var(--soft);
+color:var(--text);
+border:1px solid var(--border);
+border-radius:12px;
+width:36px;
+height:36px
+}
+.week-header{
+display:flex;
+align-items:center;
+justify-content:space-between;
+gap:10px;
+padding:15px;
+background:var(--card);
+border-radius:16px
+}
+.week-header button{
+background:var(--soft);
+color:var(--text);
+border:0;
+border-radius:10px;
+padding:12px
+}
+</style>
+
+<script>
+// FRIDGE_WEEKLY_V6
+
+const ingredientAliases = {
+"Курка":["Куряче філе","Курячі стегна"],
+"Гриби":["Печериці","Гливи","Білі гриби","Лисички"],
+"Хліб":["Тостовий хліб","Житній хліб","Багет"],
+"Йогурт":["Грецький йогурт"],
+"Сир":["Пармезан","Моцарела"],
+"Оливки":["Маслини"]
+};
+
+function hasFridgeIngredient(name){
+return selected.includes(name) ||
+(ingredientAliases[name] || []).some(
+p=>selected.includes(p)
+);
+}
+
+function fridgeMissingNames(r){
+return r.items
+.filter(i=>!hasFridgeIngredient(i[0]))
+.map(i=>i[0]);
+}
+
+match = function(r){
+return Math.round(
+(r.items.length-fridgeMissingNames(r).length)
+ / r.items.length * 100
+);
+};
+
+missingCount = function(r){
+return fridgeMissingNames(r).length;
+};
+
+const oldFilteredV6 = filtered;
+
+filtered = function(){
+const list = oldFilteredV6();
+
+if(sorting==="match" && selected.length){
+list.sort((a,b)=>
+match(b)-match(a) ||
+missingCount(a)-missingCount(b) ||
+a.time-b.time
+);
+}
+
+return list;
+};
+
+const planner = document.createElement("section");
+
+planner.id = "weeklyPlanner";
+planner.style.display = "none";
+
+document.querySelector("main")
+.appendChild(planner);
+
+const planNav = document.createElement("button");
+
+planNav.innerHTML = "<span>▦</span>Меню";
+
+document.querySelector("nav")
+.insertBefore(planNav,shopNav);
+
+const shortDays = [
+"Пн","Вт","Ср","Чт","Пт","Сб","Нд"
+];
+
+const fullDays = [
+"Понеділок","Вівторок","Середа",
+"Четвер","П'ятниця","Субота","Неділя"
+];
+
+const mealTypes = [
+"Сніданок","Обід","Вечеря","Перекус"
+];
+
+let weeklyPlan = load("fridge_week_plan",{});
+
+let activeDay = (new Date().getDay()+6)%7;
+let weekOffset = 0;
+
+function getMonday(){
+const d = new Date();
+
+d.setHours(12,0,0,0);
+
+d.setDate(
+d.getDate()-(d.getDay()+6)%7+weekOffset*7
+);
+
+return d;
+}
+
+function dayDate(day){
+const d = getMonday();
+d.setDate(d.getDate()+day);
+return d;
+}
+
+function dateKey(d){
+return [
+d.getFullYear(),
+String(d.getMonth()+1).padStart(2,"0"),
+String(d.getDate()).padStart(2,"0")
+].join("-");
+}
+
+function planKey(day,meal){
+return dateKey(dayDate(day))+"_"+meal;
+}
+
+function saveWeeklyPlan(){
+localStorage.setItem(
+"fridge_week_plan",
+JSON.stringify(weeklyPlan)
+);
+}
+
+function changeWeek(delta){
+weekOffset += delta;
+renderPlanner();
+}
+
+function changeDay(day){
+activeDay = day;
+renderPlanner();
+}
+
+function setMeal(meal,id){
+const key = planKey(activeDay,meal);
+
+if(Number(id)){
+weeklyPlan[key] = {
+id:Number(id),
+portions:1
+};
+}else{
+delete weeklyPlan[key];
+}
+
+saveWeeklyPlan();
+renderPlanner();
+}
+
+function changeMealPortions(meal,delta){
+const item = weeklyPlan[
+planKey(activeDay,meal)
+];
+
+if(!item)return;
+
+item.portions = Math.max(
+1,Math.min(10,item.portions+delta)
+);
+
+saveWeeklyPlan();
+renderPlanner();
+}
+
+function renderPlanner(){
+
+const monday = getMonday();
+
+const sunday = dayDate(6);
+
+const format = d=>d.toLocaleDateString(
+"uk-UA",{day:"numeric",month:"short"}
+);
+
+planner.innerHTML = `
+<h1>Меню на тиждень</h1>
+
+<p class="subtitle">
+Плануй страви та покупки заздалегідь.
+</p>
+
+<div class="week-header">
+<button onclick="changeWeek(-1)">←</button>
+<strong>${format(monday)} — ${format(sunday)}</strong>
+<button onclick="changeWeek(1)">→</button>
+</div>
+
+<div class="week-days">
+
+${shortDays.map((day,i)=>`
+<button
+class="week-day ${activeDay===i?"active":""}"
+onclick="changeDay(${i})">
+
+${day}
+
+<strong>${dayDate(i).getDate()}</strong>
+
+</button>
+`).join("")}
+
+</div>
+
+<h2>${fullDays[activeDay]}</h2>
+
+${mealTypes.map((meal,i)=>{
+
+const item = weeklyPlan[
+planKey(activeDay,i)
+];
+
+const r = item
+? recipes.find(x=>x.id===item.id)
+: null;
+
+return `
+<article class="plan-card">
+
+<h3>${meal}</h3>
+
+<select onchange="setMeal(${i},this.value)">
+
+<option value="">Обрати страву</option>
+
+${Object.keys(recipeCategories)
+.filter(c=>c!=="Усі")
+.map(c=>`
+<optgroup label="${c}">
+${recipes.filter(r=>r.category===c)
+.map(r=>`
+<option value="${r.id}"
+${item?.id===r.id?"selected":""}>
+${favorites.includes(r.id)?"♥ ":""}${r.name}
+</option>
+`).join("")}
+</optgroup>
+`).join("")}
+
+</select>
+
+${r?`
+
+<div class="plan-photo"
+onclick="openRecipe(${r.id})">
+
+<img src="./images/${r.id}.jpg"
+alt="${r.name}" loading="lazy">
+
+<div class="plan-info">
+<strong>${r.name}</strong>
+<div class="small">
+${r.time} хв · ${match(r)}% продуктів є
+</div>
+</div>
+
+</div>
+
+<div class="plan-quantity">
+
+<strong>Порції</strong>
+
+<div>
+<button onclick="changeMealPortions(${i},-1)"
+aria-label="Зменшити порції">−</button>
+
+<strong style="margin:0 12px">
+${item.portions}
+</strong>
+
+<button onclick="changeMealPortions(${i},1)"
+aria-label="Збільшити порції">+</button>
+</div>
+
+</div>
+
+`:""}
+
+</article>
+`;
+
+}).join("")}
+
+<div class="plan-card">
+
+<label>
+<input type="checkbox" id="planOnlyMissing" checked>
+Лише відсутні продукти
+</label>
+
+<button class="primary"
+onclick="generateWeeklyShopping()">
+Створити список покупок
+</button>
+
+<button class="secondary-button"
+onclick="shopNav.click()">
+Відкрити покупки
+</button>
+
+<p id="planStatus" class="small"></p>
+
+</div>
+`;
+}
+
+function generateWeeklyShopping(){
+
+const totals = new Map();
+
+const onlyMissing =
+document.getElementById("planOnlyMissing").checked;
+
+let count = 0;
+
+for(let day=0;day<7;day++){
+
+for(let meal=0;meal<4;meal++){
+
+const entry = weeklyPlan[planKey(day,meal)];
+
+if(!entry)continue;
+
+const r = recipes.find(
+x=>x.id===entry.id
+);
+
+if(!r)continue;
+
+count++;
+
+r.items.forEach(([name,amount])=>{
+
+if(onlyMissing && hasFridgeIngredient(name))
+return;
+
+const parsed = amount.match(
+/^([0-9]+(?:[.,][0-9]+)?)\s*(.*)$/
+);
+
+if(!parsed)return;
+
+const quantity = Number(
+parsed[1].replace(",",".")
+)*entry.portions;
+
+const unit = parsed[2];
+
+const key = name+"|"+unit;
+
+const row = totals.get(key) ||
+{name,unit,quantity:0};
+
+row.quantity += quantity;
+
+totals.set(key,row);
+
+});
+
+}
+
+}
+
+const status =
+document.getElementById("planStatus");
+
+if(!count){
+status.textContent =
+"Спочатку додай страви до меню.";
+return;
+}
+
+const week = dateKey(getMonday());
+
+const previous = new Map(
+shopping.filter(x=>
+x.source==="weekly" && x.week===week
+).map(x=>[x.name,x.done])
+);
+
+shopping = shopping.filter(x=>
+!(x.source==="weekly" && x.week===week)
+);
+
+totals.forEach(item=>{
+
+const label = item.name+" — "+
+Number(item.quantity.toFixed(2))
+.toString().replace(".",",")+
+" "+item.unit;
+
+shopping.push({
+name:label,
+done:previous.get(label)===true,
+source:"weekly",
+week:week
+});
+
+});
+
+saveShopping();
+
+status.textContent =
+"✓ Список оновлено: "+totals.size+" позицій.";
+
+}
+
+planNav.onclick = ()=>{
+
+document.querySelectorAll("nav button")
+.forEach(b=>b.classList.remove("active"));
+
+planNav.classList.add("active");
+
+$("home").style.display = "none";
+$("results").style.display = "none";
+shopPanel.style.display = "none";
+
+planner.style.display = "block";
+
+renderPlanner();
+
+window.scrollTo(0,0);
+
+};
+
+document.querySelectorAll("nav button")
+.forEach(b=>{
+
+if(b===planNav)return;
+
+b.addEventListener("click",()=>{
+planner.style.display = "none";
+});
+
+});
+
+const previousShoppingRender = renderShopping;
+
+renderShopping = function(){
+
+previousShoppingRender();
+
+const form = document.createElement("form");
+
+form.innerHTML = `
+<div style="display:flex;gap:8px;margin:15px 0">
+<input class="search"
+placeholder="Додати продукт..."
+maxlength="100">
+<button class="icon-btn" type="submit">+</button>
+</div>
+`;
+
+form.onsubmit = e=>{
+
+e.preventDefault();
+
+const name = form.querySelector("input")
+.value.trim();
+
+if(!name)return;
+
+shopping.push({
+name:name,
+done:false
+});
+
+saveShopping();
+renderShopping();
+
+};
+
+shopPanel.querySelector("h2").after(form);
+
+const copy = document.createElement("button");
+
+copy.className = "secondary-button";
+copy.textContent = "Копіювати список";
+
+copy.onclick = async()=>{
+
+const text = shopping.map(x=>
+(x.done?"✓ ":"• ")+x.name
+).join("\n");
+
+try{
+await navigator.clipboard.writeText(text);
+copy.textContent = "Скопійовано ✓";
+}catch{
+window.prompt("Список покупок",text);
+}
+
+};
+
+shopPanel.appendChild(copy);
+
+};
+
+const previousRenderRecipes = renderRecipes;
+
+renderRecipes = function(){
+
+previousRenderRecipes();
+
+if(planner.style.display==="block"){
+renderPlanner();
+}
+
+};
+
+renderRecipes();
+
+console.log("FRIDGEAI WEEKLY V6 READY");
+
+</script>
+
 </body>
 </html>
