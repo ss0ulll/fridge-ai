@@ -452,5 +452,413 @@ $("theme").textContent=document.body.classList.contains("dark")?"☀":"☾";
 };
 renderProducts();renderFilters();renderRecipes();
 </script>
+
+<style>
+.product-category{
+font-size:13px;
+font-weight:700;
+color:var(--muted);
+margin:18px 0 8px;
+}
+.category-scroll{
+display:flex;
+gap:8px;
+overflow-x:auto;
+padding:10px 0;
+scrollbar-width:none;
+}
+.category-scroll button{
+white-space:nowrap;
+}
+.clear-products{
+border:0;
+background:none;
+color:var(--green);
+font-size:13px;
+font-weight:600;
+padding:10px 0;
+}
+.shopping-panel{
+background:var(--card);
+border:1px solid var(--border);
+border-radius:20px;
+padding:20px;
+margin-top:20px;
+}
+.shopping-row{
+display:flex;
+align-items:center;
+gap:12px;
+padding:14px 0;
+border-bottom:1px solid var(--border);
+}
+.shopping-row input{
+width:20px;
+height:20px;
+accent-color:var(--green);
+}
+.shopping-row button{
+margin-left:auto;
+background:none;
+border:0;
+color:var(--muted);
+font-size:20px;
+}
+.shopping-done{
+text-decoration:line-through;
+opacity:.5;
+}
+.secondary-button{
+width:100%;
+border:1px solid var(--green);
+background:var(--soft);
+color:var(--text);
+border-radius:15px;
+padding:14px;
+margin-top:12px;
+font-weight:600;
+}
+@media(max-width:500px){
+nav button{font-size:10px}
+nav button span{font-size:21px}
+}
+</style>
+
+<script>
+// FRIDGE_V2
+
+const productGroups = {
+"М'ясо та птиця": [
+"Курка","Куряче філе","Індичка","Свинина",
+"Яловичина","Телятина","Фарш","Бекон",
+"Шинка","Ковбаса","Сосиски","Печінка",
+"Качка","Кролик","Курячі стегна"
+],
+"Риба та морепродукти": [
+"Тунець","Лосось","Хек","Минтай","Тріска",
+"Скумбрія","Оселедець","Форель","Судак",
+"Креветки","Кальмари","Мідії","Сардини",
+"Крабові палички","Консервована риба"
+],
+"Овочі та зелень": [
+"Картопля","Помідори","Огірки","Цибуля",
+"Морква","Капуста","Броколі","Кабачок",
+"Перець","Часник","Шпинат","Авокадо",
+"Баклажан","Буряк","Гарбуз","Редиска",
+"Цвітна капуста","Селера","Спаржа",
+"Зелена цибуля","Петрушка","Кріп",
+"Базилік","Рукола","Листя салату",
+"Кукурудза","Горошок","Батат",
+"Пекінська капуста","Оливки","Маслини",
+"Кінза","Цибуля порей","Імбир"
+],
+"Фрукти та ягоди": [
+"Банан","Яблуко","Груша","Апельсин",
+"Лимон","Мандарин","Ківі","Манго",
+"Ананас","Виноград","Персик","Абрикос",
+"Слива","Полуниця","Малина","Чорниця",
+"Смородина","Вишня","Гранат","Кавун",
+"Диня","Хурма","Грейпфрут","Лайм"
+],
+"Молочні продукти та яйця": [
+"Яйця","Сир","Молоко","Йогурт","Вершки",
+"Кефір","Сметана","Вершкове масло",
+"Кисломолочний сир","Моцарела","Фета",
+"Пармезан","Бринза","Маскарпоне",
+"Рикота","Плавлений сир","Ряжанка",
+"Грецький йогурт","Кокосове молоко",
+"Мигдальне молоко"
+],
+"Крупи та бобові": [
+"Рис","Гречка","Вівсянка","Макарони",
+"Квасоля","Сочевиця","Нут","Булгур",
+"Кускус","Кіноа","Пшоно","Перловка",
+"Манка","Горох","Рисова локшина",
+"Кукурудзяна крупа","Пшенична крупа",
+"Мюслі","Гранола"
+],
+"Гриби": [
+"Гриби","Печериці","Гливи","Білі гриби",
+"Лисички","Шиїтаке","Опеньки"
+],
+"Хліб та випічка": [
+"Хліб","Борошно","Лаваш","Багет",
+"Тостовий хліб","Тортилья","Булочка",
+"Листкове тісто","Дріжджі","Сухарі",
+"Крохмаль","Розпушувач","Сода",
+"Житній хліб","Панірувальні сухарі"
+],
+"Горіхи та сухофрукти": [
+"Волоські горіхи","Мигдаль","Кеш'ю",
+"Фундук","Арахіс","Фісташки",
+"Родзинки","Курага","Чорнослив",
+"Фініки","Кунжут","Насіння чіа",
+"Насіння льону","Гарбузове насіння",
+"Соняшникове насіння"
+],
+"Соуси та спеції": [
+"Оливкова олія","Соняшникова олія",
+"Соєвий соус","Гірчиця","Кетчуп",
+"Майонез","Томатна паста","Мед",
+"Цукор","Сіль","Чорний перець",
+"Паприка","Куркума","Карі","Кориця",
+"Ваніль","Орегано","Розмарин",
+"Чебрець","Лавровий лист","Оцет",
+"Бальзамічний оцет","Соус песто",
+"Соус теріякі","Какао","Шоколад",
+"Кокосова стружка"
+],
+"Інше": [
+"Тофу","Хумус","Консервований нут",
+"Консервована квасоля","Заморожені овочі",
+"Заморожені ягоди","Солоні огірки",
+"Квашена капуста","Водорості норі",
+"Желатин","Арахісова паста"
+]
+};
+
+products.splice(
+0, products.length,
+...new Set(Object.values(productGroups).flat())
+);
+
+let activeGroup = "Усі";
+let shopping = load("fridge_shopping", []);
+
+const groupBar = document.createElement("div");
+groupBar.className = "category-scroll";
+$("search").after(groupBar);
+
+function renderGroups(){
+groupBar.innerHTML = "";
+["Усі",...Object.keys(productGroups)].forEach(g=>{
+const b = document.createElement("button");
+b.className = "chip" + (g===activeGroup?" active":"");
+b.textContent = g;
+b.onclick = ()=>{
+activeGroup = g;
+renderGroups();
+renderProducts();
+};
+groupBar.appendChild(b);
+});
+}
+
+renderProducts = function(){
+const query = $("search").value.toLowerCase().trim();
+$("ingredients").innerHTML = "";
+
+const groups = activeGroup==="Усі"
+? Object.entries(productGroups)
+: [[activeGroup,productGroups[activeGroup]]];
+
+groups.forEach(([name,items])=>{
+const list = items.filter(p=>
+p.toLowerCase().includes(query)
+);
+if(!list.length)return;
+
+const wrapper = document.createElement("div");
+wrapper.style.width = "100%";
+
+const title = document.createElement("div");
+title.className = "product-category";
+title.textContent = name;
+wrapper.appendChild(title);
+
+const chips = document.createElement("div");
+chips.className = "chips";
+
+list.forEach(p=>{
+const b = document.createElement("button");
+b.className = "chip"+(
+selected.includes(p)?" active":""
+);
+b.textContent = (
+selected.includes(p)?"✓ ":"+ "
+)+p;
+
+b.onclick = ()=>{
+selected = selected.includes(p)
+? selected.filter(x=>x!==p)
+: [...selected,p];
+
+save();
+renderProducts();
+renderRecipes();
+};
+chips.appendChild(b);
+});
+
+wrapper.appendChild(chips);
+$("ingredients").appendChild(wrapper);
+});
+
+$("selected").textContent = selected.length
+? "У холодильнику ("+selected.length+"): "+
+selected.join(", ")
+: "Обери продукти, які є вдома.";
+};
+
+$("search").oninput = ()=>{
+if($("search").value.trim()){
+activeGroup="Усі";
+renderGroups();
+}
+renderProducts();
+};
+
+const clearButton = document.createElement("button");
+clearButton.className = "clear-products";
+clearButton.textContent = "Очистити холодильник";
+
+clearButton.onclick = ()=>{
+if(!selected.length)return;
+if(!confirm("Видалити всі обрані продукти?"))return;
+selected=[];
+save();
+renderProducts();
+renderRecipes();
+};
+
+$("selected").after(clearButton);
+
+const shopPanel = document.createElement("section");
+shopPanel.id = "shoppingPanel";
+shopPanel.className = "shopping-panel";
+shopPanel.style.display = "none";
+document.querySelector("main").appendChild(shopPanel);
+
+function saveShopping(){
+localStorage.setItem(
+"fridge_shopping",JSON.stringify(shopping)
+);
+}
+
+function renderShopping(){
+shopPanel.innerHTML = "";
+
+const title = document.createElement("h2");
+title.textContent = "🛒 Список покупок";
+shopPanel.appendChild(title);
+
+const summary = document.createElement("p");
+summary.className = "small";
+summary.textContent = "Куплено: "+
+shopping.filter(x=>x.done).length+
+" з "+shopping.length;
+shopPanel.appendChild(summary);
+
+if(!shopping.length){
+const empty = document.createElement("p");
+empty.textContent =
+"Додай відсутні інгредієнти з будь-якого рецепта.";
+shopPanel.appendChild(empty);
+}
+
+shopping.forEach((item,index)=>{
+const row = document.createElement("div");
+row.className = "shopping-row";
+
+const check = document.createElement("input");
+check.type = "checkbox";
+check.checked = item.done;
+check.onchange = ()=>{
+item.done=check.checked;
+saveShopping();
+renderShopping();
+};
+
+const text = document.createElement("span");
+text.textContent = item.name;
+if(item.done)text.className="shopping-done";
+
+const remove = document.createElement("button");
+remove.textContent = "✕";
+remove.onclick = ()=>{
+shopping.splice(index,1);
+saveShopping();
+renderShopping();
+};
+
+row.append(check,text,remove);
+shopPanel.appendChild(row);
+});
+
+const clear = document.createElement("button");
+clear.className = "secondary-button";
+clear.textContent = "Видалити куплені продукти";
+clear.onclick = ()=>{
+shopping=shopping.filter(x=>!x.done);
+saveShopping();
+renderShopping();
+};
+shopPanel.appendChild(clear);
+}
+
+function addMissing(id){
+const r=recipes.find(x=>x.id===id);
+let added=0;
+
+r.items.forEach(([name,amount])=>{
+if(!selected.includes(name)){
+const label=name+" — "+amount;
+if(!shopping.some(x=>x.name===label)){
+shopping.push({name:label,done:false});
+added++;
+}
+}
+});
+
+saveShopping();
+alert(added
+? "Додано до списку покупок: "+added
+: "Немає нових продуктів для додавання");
+}
+
+const oldOpenRecipe = openRecipe;
+
+openRecipe = function(id){
+oldOpenRecipe(id);
+
+const b = document.createElement("button");
+b.className = "secondary-button";
+b.textContent = "🛒 Додати відсутні продукти";
+b.onclick = ()=>addMissing(id);
+
+document.querySelector(
+".modal-content"
+).appendChild(b);
+};
+
+const shopNav = document.createElement("button");
+shopNav.innerHTML = "<span>🛒</span>Покупки";
+document.querySelector("nav").appendChild(shopNav);
+
+shopNav.onclick = ()=>{
+document.querySelectorAll("nav button").forEach(
+b=>b.classList.remove("active")
+);
+shopNav.classList.add("active");
+$("home").style.display="none";
+$("results").style.display="none";
+shopPanel.style.display="block";
+renderShopping();
+window.scrollTo(0,0);
+};
+
+document.querySelectorAll("nav button[data-page]").forEach(b=>{
+b.addEventListener("click",()=>{
+shopPanel.style.display="none";
+$("results").style.display="block";
+});
+});
+
+renderGroups();
+renderProducts();
+renderRecipes();
+
+console.log("FridgeAI V2:",products.length,"products");
+</script>
 </body>
 </html>
